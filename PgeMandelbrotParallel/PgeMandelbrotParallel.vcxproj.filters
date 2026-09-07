@@ -35,4 +35,9 @@
     <None Include="clangBuild.sh" />
     <None Include="linuxBuild.sh" />
   </ItemGroup>
+  <ItemGroup>
+    <NASM Include="MandelbrotAsm.asm">
+      <Filter>Source Files</Filter>
+    </NASM>
+  </ItemGroup>
 </Project>

@@ -27,6 +27,11 @@ Have fun! That's the main purpose for my activities on Excursions With C++ as we
 // Alternatively the Visual Studio extension "Intel Libraries for oneApi Integration" must be installed
 #define USE_TBB_WITH_MSC 1
 
+extern "C"
+{
+	int MandelbrotCount_Asm(int32_t maxCount, double x, double y);
+}
+
 #include <algorithm>
 #include <execution>
 
@@ -219,28 +224,75 @@ private:
 		// Use the for_each algorithm with a request for parallel execution
 		// A runtime scheduler will try to use all the cores
 		std::for_each(std::execution::par, indices.begin(), indices.end(),
-			[&](size_t y)
-			{
-				// This must have a separate copy for each possible thread
-				double worldY = worldTopLeft.y + y * yStep;
-				double worldX = worldTopLeft.x;
-				for (int x = 0; x < ScreenWidth(); x++)
-				{
-					int count = MandelbrotCount(worldX, worldY);
-					olc::Pixel currPix;
-					if (count >= maxCount)
-						currPix = olc::BLACK;
-					else
-					{
-						float angle = 2 * pi * count / maxCount;
-						// Palette based on @Eriksonn's calculation, see my post and OneLoneCoder Discord channel
-						currPix = olc::PixelF(0.5f * sin(angle) + 0.5f, 0.5f * sin(angle + 2 * pithird) + 0.5f, 0.5f * sin(angle + 4 * pithird) + 0.5f);
-					}
+					  [&] (size_t y)
+					  {
+						  // This must have a separate copy for each possible thread
+						  double worldY = worldTopLeft.y + y * yStep;
+						  double worldX = worldTopLeft.x;
+						  for (int x = 0; x < ScreenWidth(); x++)
+						  {
+							  int count = MandelbrotCount(worldX, worldY);
+							  olc::Pixel currPix;
+							  if (count >= maxCount)
+								  currPix = olc::BLACK;
+							  else
+							  {
+								  float angle = 2 * pi * count / maxCount;
+								  // Palette based on @Eriksonn's calculation, see my post and OneLoneCoder Discord channel
+								  currPix = olc::PixelF(0.5f * sin(angle) + 0.5f, 0.5f * sin(angle + 2 * pithird) + 0.5f, 0.5f * sin(angle + 4 * pithird) + 0.5f);
+							  }
 
-					Draw(x, y, currPix);
-					worldX += xStep;
-				}
-			}
+							  Draw(x, y, currPix);
+							  worldX += xStep;
+						  }
+					  }
+		);
+	}
+
+	void DrawCpp17ForEachAsm()
+	{
+		// Current area for calculation must be calculated
+		olc::vd2d worldTopLeft = tv.GetWorldOffset();
+		olc::vd2d worldScale = tv.GetWorldScale();
+
+		double xStep = 1.0 / worldScale.x;
+		double yStep = 1.0 / worldScale.y;
+
+		// Calculate and draw line by line
+		// Using C++17 for_each algorithm with parallel execution
+		// There are no dependencies between each y-iteration for the Mandelbrot set
+		// but ensure that no dependencies are created, e.g. reused variable
+
+		// Create a vector of indices, this is how it is done in standard C++ pre C++20
+		// For C++20 and later, a iota view range may be possible (TBD)
+		std::vector<size_t> indices(ScreenHeight());
+		std::iota(indices.begin(), indices.end(), 0);
+
+		// Use the for_each algorithm with a request for parallel execution
+		// A runtime scheduler will try to use all the cores
+		std::for_each(std::execution::par, indices.begin(), indices.end(),
+					  [&] (size_t y)
+					  {
+						  // This must have a separate copy for each possible thread
+						  double worldY = worldTopLeft.y + y * yStep;
+						  double worldX = worldTopLeft.x;
+						  for (int x = 0; x < ScreenWidth(); x++)
+						  {
+							  int count = MandelbrotCount_Asm(maxCount, worldX, worldY);
+							  olc::Pixel currPix;
+							  if (count >= maxCount)
+								  currPix = olc::BLACK;
+							  else
+							  {
+								  float angle = 2 * pi * count / maxCount;
+								  // Palette based on @Eriksonn's calculation, see my post and OneLoneCoder Discord channel
+								  currPix = olc::PixelF(0.5f * sin(angle) + 0.5f, 0.5f * sin(angle + 2 * pithird) + 0.5f, 0.5f * sin(angle + 4 * pithird) + 0.5f);
+							  }
+
+							  Draw(x, y, currPix);
+							  worldX += xStep;
+						  }
+					  }
 		);
 	}
 
@@ -462,6 +514,7 @@ std::vector<PgeMandelbrotParallel::DrawFunctionDescription> PgeMandelbrotParalle
 #if defined(_MSC_VER)
 	{ olc::Key::K5, "5", "Microsoft PPL parallel_for", &PgeMandelbrotParallel::DrawPPLParallelFor},
 #endif
+	{ olc::Key::K6, "6", "C++17 parallel for_each drawing, Mandelbrot in assembler", &PgeMandelbrotParallel::DrawCpp17ForEachAsm},
 };
 
 int main()
