@@ -1,1 +1,2 @@
-g++  PgeMandelbrotParallel.cpp -fopenmp -lX11 -lGL -lpthread -lpng -lstdc++fs -std=c++17 -O3 -ltbb -o PgeMandelbrotParallel
+nasm MandelbrotAsmLinux.asm -f elf64 -o MandelbrotAsmLinux.o
+g++ PgeMandelbrotParallel.cpp MandelbrotAsmLinux.o -g -fopenmp -lX11 -lGL -lpthread -lpng -lstdc++fs -std=c++17 -O3 -ltbb -o PgeMandelbrotParallel

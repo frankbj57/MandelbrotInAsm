@@ -374,3 +374,4 @@ FodyWeavers.xsd
 /PgeMandelbrotParallel/PgeMandelbrotParallel
 /PgeMandelbrotParallel/PgeMandelbrotParallel.exe
 *.o
+PgeMandelbrotParallel/listing.txt
